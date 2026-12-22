@@ -37,7 +37,7 @@ var spnNames = map[uint32]Name{
 	652: {"بخاخ السلندر 2", "Injector cylinder 2"}, 653: {"بخاخ السلندر 3", "Injector cylinder 3"},
 	654: {"بخاخ السلندر 4", "Injector cylinder 4"}, 655: {"بخاخ السلندر 5", "Injector cylinder 5"},
 	656: {"بخاخ السلندر 6", "Injector cylinder 6"}, 657: {"بخاخ السلندر 7", "Injector cylinder 7"},
-	658: {"بخاخ السلندر 8", "Injector cylinder 8"}, 676: {"ريلي شمعات التسخين", "Glow plug relay"},
+	658: {"بخاخ السلندر 8", "Injector cylinder 8"}, 678: {"تغذية الحساسات 8 فولت", "8 V sensor supply"}, 676: {"ريلي شمعات التسخين", "Glow plug relay"},
 	677: {"ريلي السلف", "Starter relay"}, 723: {"حساس سرعة المحرك الثاني", "Secondary engine speed sensor"},
 	729: {"سخان هواء السحب", "Intake air heater"}, 970: {"مفتاح إطفاء المحرك الإضافي", "Auxiliary shutdown switch"},
 	1075: {"مضخة رفع الوقود", "Electric fuel lift pump"}, 1076: {"مضخة حقن الوقود", "Fuel injection pump"},

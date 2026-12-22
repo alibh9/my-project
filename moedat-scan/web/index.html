@@ -36,6 +36,7 @@ th{font-size:15px;color:var(--soft);font-weight:600}
 .val{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
 .val b{display:block;font-size:28px;line-height:1.3;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
 .val small{font-size:15px;font-weight:400;color:var(--soft)}
+.val svg{display:block;width:100%;height:44px;margin-top:6px}.val polyline{fill:none;stroke:var(--brand);stroke-width:2;vector-effect:non-scaling-stroke}
 .val.stale{opacity:.5}
 .okline{color:var(--ok);font-weight:600}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 20px;margin:0}dt{color:var(--soft)}dd{margin:0}
@@ -51,6 +52,7 @@ dialog{border:0;border-radius:8px;padding:24px;max-width:460px}dialog::backdrop{
 <nav role="tablist" id="tabs">
 <button role="tab" data-tab="connect">الاتصال</button>
 <button role="tab" data-tab="faults">الأعطال</button>
+<button role="tab" data-tab="look">ابحث عن كود</button>
 <button role="tab" data-tab="live">القراءات الحية</button>
 <button role="tab" data-tab="info">معلومات المعدة</button>
 <button role="tab" data-tab="guide">دليل المكاين</button>
@@ -76,9 +78,13 @@ dialog{border:0;border-radius:8px;padding:24px;max-width:460px}dialog::backdrop{
  <p class="note" style="margin:6px 0 0">البرنامج يقرأ فقط لين تفعّل هذا الخيار، ويرجع للقراءة فقط مع كل اتصال جديد.</p></div></section>
 <section id="live" hidden data-print="no">
  <div class="row noprint" style="margin-bottom:16px"><button class="btn" id="rec">سجّل القراءات</button><span class="note" id="recInfo"></span></div>
- <div id="liveBody"></div>
+ <p class="note noprint">الخط تحت كل قراءة يبين آخر دقيقتين، ومعاه أقل وأعلى قراءة.</p><div id="liveBody"></div>
 </section>
 <section id="info" hidden><div class="row noprint" style="margin-bottom:16px"><button class="btn" id="print">اطبع التقرير</button></div><div id="infoBody"></div></section>
+<section id="look" hidden data-print="no"><h2>كود طلع في شاشة المكينة أو في Cat ET</h2>
+<form class="box row" id="lookForm"><select id="lookSys" aria-label="نوع الكود" style="min-width:220px"><option value="cat">ترقيم كاتربيلر (CDL)</option><option value="spn">ترقيم J1939</option></select>
+<input id="lookCode" aria-label="الكود" placeholder="168-4" dir="ltr" autocomplete="off" style="font:inherit;padding:10px;border:1px solid #8799a1;border-radius:6px;width:140px"><button class="btn main">ابحث</button></form>
+<p class="note">نفس الرقم ممكن يعني قطعة ثانية في الترقيم الثاني، فاختر النوع الصح.</p><div id="lookOut" role="status"></div></section>
 <section id="guide" hidden data-print="no"><p>هذا دليل مبدئي. نفس الموديل ينباع أحياناً بنسخة ميكانيكية ونسخة إلكترونية، فتأكد من لوحة المكينة ومن وجود كمبيوتر وفيشة فحص عليها.</p><div id="guideBody"></div></section>
 <p class="note noprint" style="margin-top:32px;font-size:14px">فاحص المعدات {{VERSION}}، برنامج مستقل ومفتوح المصدر، وما له علاقة بأي شركة معدات. الشرح مساعدة أولية، وكتاب صيانة المعدة هو المرجع.</p>
 </main>
@@ -112,12 +118,19 @@ document.querySelectorAll("[data-sim]").forEach(b=>b.onclick=()=>connect({sim:tr
 $("print").onclick=()=>print();
 
 function faultTable(list){return `<table><thead><tr><th>الكود</th><th>القطعة</th><th>المشكلة</th><th>من وين تبدأ</th><th>التكرار</th></tr></thead><tbody>`+list.map(f=>
- `<tr><td><span class="code">${esc(f.code)}</span>${f.kind!=="spn"?`<span class="en">${f.kind.toUpperCase()}</span>`:""}</td>
+ `<tr><td><span class="code">${esc(f.code)}</span>${f.cat?`<span class="en">Cat ${esc(f.cat)}</span>${f.catSure?"":`<span class="note" style="font-size:14px">رقم كات غير مؤكد</span>`}`:""}${f.kind==="cid"?`<span class="en">Cat</span>${f.known&&!f.catSure?`<span class="note" style="font-size:14px">غير مؤكد</span>`:""}`:f.kind!=="spn"?`<span class="en">${f.kind.toUpperCase()}</span>`:""}</td>
  <td>${f.known?`${esc(f.part.ar)}<span class="en">${esc(f.part.en)}</span>`:"مو معروف عندنا. ابحث عن الكود في كتاب الصيانة."}${f.oldFormat?`<br><span class="note">رقم الكود بصيغة قديمة، تأكد منه من شاشة المعدة.</span>`:""}</td>
  <td>${esc(f.reason.ar)}<span class="en">${esc(f.reason.en)}</span></td><td>${esc(f.reason.check)}</td><td>${f.count<0||f.count===127?"غير متوفر":f.count}</td></tr>`).join("")+"</tbody></table>"}
 const LAMPS=[["redStop","red","لمبة التوقف الحمرا شغالة"],["amber","amber","لمبة التحذير شغالة"],["protect","amber","لمبة حماية المحرك شغالة"],["mil","amber","لمبة العادم شغالة"]];
 const CLEAR={waiting:"طلبنا المسح وننتظر رد الكمبيوتر.",ok:"الكمبيوتر أكد المسح. الكود يرجع إذا العطل موجود.",refused:"الكمبيوتر رفض المسح. بعض الأكواد ما تنمسح إلا ببرنامج الوكيل."};
 const waiting=()=>`<div class="box">${st.connected?"متصلين بالوصلة وننتظر بيانات من المعدة.":"اتصل بالمعدة أول."}</div>`;
+// last two minutes of each value, one point a second
+let hist={};
+const hkey=v=>v.node.link+v.node.addr+"."+v.id;
+function remember(){if(!st.connected||st.seconds<2)hist={};
+  for(const n of st.nodes)for(const v of n.values)if(!v.stale){const h=hist[hkey({...v,node:n})]??=[];h.push(v.value);if(h.length>120)h.shift()}}
+function spark(v){const h=hist[hkey(v)];if(!h||h.length<3)return"";const lo=Math.min(...h),hi=Math.max(...h);if(hi===lo)return"";
+  return `<svg viewBox="0 0 119 40" preserveAspectRatio="none" role="img" aria-label="آخر دقيقتين"><polyline points="${h.map((y,i)=>`${i+120-h.length},${(38-36*(y-lo)/(hi-lo)).toFixed(1)}`).join(" ")}"/></svg><span class="en">${lo.toFixed(v.digits)} – ${hi.toFixed(v.digits)}</span>`}
 let last={};
 function put(id,html){if(last[id]!==html){last[id]=html;$(id).innerHTML=html}} // keeps focus and selection between updates
 function render(){
@@ -137,7 +150,7 @@ function render(){
   for(const n of ns)for(const v of n.values)((groups[v.group]??=[]).push({...v,node:n}));
   const many=new Set(ns.filter(n=>n.values.length).map(n=>n.link+n.addr)).size>1;
   put("liveBody",Object.keys(groups).length?Object.entries(groups).map(([g,vs])=>`<h2>${g}</h2><div class="grid">`+vs.map(v=>
-    `<div class="val${v.stale?" stale":""}">${esc(v.name.ar)}<b>${v.value.toFixed(v.digits)} <small>${esc(v.unit)}</small></b><span class="en">${esc(v.name.en)}${v.stale?" · قراءة قديمة":""}</span>${many?`<span class="note">${esc(v.node.name.ar)}</span>`:""}</div>`).join("")+"</div>").join(""):waiting());
+    `<div class="val${v.stale?" stale":""}">${esc(v.name.ar)}<b>${v.value.toFixed(v.digits)} <small>${esc(v.unit)}</small></b><span class="en">${esc(v.name.en)}${v.stale?" · قراءة قديمة":""}</span>${spark(v)}${many?`<span class="note">${esc(v.node.name.ar)}</span>`:""}</div>`).join("")+"</div>").join(""):waiting());
   put("infoBody",ns.length?ns.map(n=>`<h2>${esc(n.name.ar)}</h2><div class="box"><dl>`+
     Object.entries(n.ident).map(([k,v])=>`<dt>${esc(k)}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join("")+
     n.values.filter(v=>v.id==="247").map(v=>`<dt>${esc(v.name.ar)}</dt><dd>${v.value.toFixed(1)}</dd>`).join("")+
@@ -171,7 +184,10 @@ $("rec").onclick=()=>{
 function record(){if(!rec||!st.connected)return;const r={t:new Date().toLocaleTimeString("en-GB")};
   for(const n of st.nodes)for(const v of n.values)if(!v.stale){const k=n.link+n.addr+"."+v.id;recIds.set(k,`${v.name.ar} ${v.unit} (${n.name.ar})`);r[k]=v.value.toFixed(v.digits)}
   rec.push(r);$("recInfo").textContent=`قاعد يسجل… ${rec.length} قراءة`}
-async function tick(){try{st=await api("state");failed=0;header();render()}catch(e){if(++failed>2)$("status").textContent="البرنامج تسكر. افتحه مرة ثانية."}}
+async function tick(){try{st=await api("state");failed=0;header();remember();render()}catch(e){if(++failed>2)$("status").textContent="البرنامج تسكر. افتحه مرة ثانية."}}
+$("lookForm").onsubmit=async e=>{e.preventDefault();
+  try{$("lookOut").innerHTML=faultTable([await api("lookup?system="+$("lookSys").value+"&code="+encodeURIComponent($("lookCode").value))])}
+  catch(x){$("lookOut").innerHTML=`<p class="err">${esc(x.message)}</p>`}};
 // General model guide. Engines differ by build, so nothing here is a promise.
 const GUIDE=[
  ["متوقع ينقرا بهذا البرنامج",["Caterpillar C9 وC18","J1939، بوصلة كاتربيلر أو أي وصلة RP1210"],["Detroit 8V-92 مع DDEC II أو أحدث","J1708، والنسخة الأولى DDEC I ما تنقرا"]],

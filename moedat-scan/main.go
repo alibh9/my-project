@@ -17,12 +17,13 @@ import (
 	"time"
 
 	"github.com/alibh9/my-project/moedat-scan/adapter"
+	"github.com/alibh9/my-project/moedat-scan/proto"
 )
 
 //go:embed web/index.html
 var web embed.FS
 
-const version = "0.2"
+const version = "0.3"
 
 type server struct {
 	token string
@@ -62,6 +63,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /{$}", s.page)
 	mux.HandleFunc("GET /api/adapters", s.adapters)
 	mux.HandleFunc("GET /api/state", s.state)
+	mux.HandleFunc("GET /api/lookup", s.lookup)
 	mux.HandleFunc("POST /api/connect", s.connect)
 	mux.HandleFunc("POST /api/disconnect", s.disconnect)
 	mux.HandleFunc("POST /api/allow-clear", s.allowClear)
@@ -106,6 +108,26 @@ func fail(w http.ResponseWriter, code int, err error) {
 }
 
 func (s *server) adapters(w http.ResponseWriter, _ *http.Request) { reply(w, adapter.List()) }
+
+// lookup explains a code typed by the user, in either numbering system.
+func (s *server) lookup(w http.ResponseWriter, r *http.Request) {
+	id, fmi, err := proto.ParseCode(r.URL.Query().Get("code"))
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	v := faultView{Fault: proto.Fault{SPN: id, FMI: fmi, Count: -1, Kind: "spn"}, Code: fmt.Sprintf("%d-%d", id, fmi), Reason: proto.DescribeFMI(fmi), CatSure: true}
+	if r.URL.Query().Get("system") == "cat" {
+		v.Kind = "cid"
+		v.Part, v.CatSure, v.Known = proto.CatPart(id)
+	} else {
+		v.Part, v.Known = proto.FaultName(v.Fault, 0)
+		if c, ok := proto.CatFor(id); ok {
+			v.Cat, v.CatSure = fmt.Sprintf("%d-%d", c.CID, fmi), c.Sure
+		}
+	}
+	reply(w, v)
+}
 
 func (s *server) current() *Session {
 	s.mu.Lock()

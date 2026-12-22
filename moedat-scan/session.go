@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -296,10 +297,13 @@ func (s *Session) clear(addr byte) error {
 
 type faultView struct {
 	proto.Fault
-	Code   string     `json:"code"`
-	Known  bool       `json:"known"`
-	Part   proto.Name `json:"part"`
-	Reason proto.FMI  `json:"reason"`
+	Code  string `json:"code"`
+	Known bool   `json:"known"`
+	// Cat is the code in Caterpillar's numbering, when it is known.
+	Cat     string     `json:"cat"`
+	CatSure bool       `json:"catSure"`
+	Part    proto.Name `json:"part"`
+	Reason  proto.FMI  `json:"reason"`
 }
 
 type valueView struct {
@@ -339,7 +343,13 @@ type stateView struct {
 	Nodes     []nodeView `json:"nodes"`
 }
 
-func viewFaults(set *faultSet, addr byte) []faultView {
+// maybeCat is true for Caterpillar controllers and for unnamed ones.
+func maybeCat(make string) bool {
+	m := strings.ToUpper(make)
+	return m == "" || strings.HasPrefix(m, "CAT") || m == "CTRPL"
+}
+
+func viewFaults(set *faultSet, addr byte, cat bool) []faultView {
 	if set == nil {
 		return nil
 	}
@@ -347,6 +357,9 @@ func viewFaults(set *faultSet, addr byte) []faultView {
 	for _, f := range set.faults {
 		v := faultView{Fault: f, Code: fmt.Sprintf("%d-%d", f.SPN, f.FMI), Reason: proto.DescribeFMI(f.FMI)}
 		v.Part, v.Known = proto.FaultName(f, addr)
+		if c, ok := proto.CatFor(f.SPN); ok && cat && f.Kind == "spn" {
+			v.Cat, v.CatSure = fmt.Sprintf("%d-%d", c.CID, f.FMI), c.Sure
+		}
 		out = append(out, v)
 	}
 	return out
@@ -358,8 +371,9 @@ func (s *Session) view(now time.Time) stateView {
 	st := stateView{Connected: s.lost == "", Sim: s.sim, Adapter: s.name, Links: s.conn.Links(), Problems: s.conn.Problems(),
 		Lost: s.lost, Unlocked: s.unlocked, Seconds: int(now.Sub(s.started).Seconds()), Messages: s.messages, Nodes: []nodeView{}}
 	for k, n := range s.nodes {
+		cat := maybeCat(n.ident["الشركة"])
 		v := nodeView{Link: k.link, Addr: k.addr, Name: proto.ControllerName(k.link, k.addr), Ident: n.identCopy(),
-			Active: viewFaults(n.active, k.addr), Logged: viewFaults(n.logged, k.addr), NoLogged: n.noLogged, Clear: n.clear, Values: []valueView{}}
+			Active: viewFaults(n.active, k.addr, cat), Logged: viewFaults(n.logged, k.addr, cat), NoLogged: n.noLogged, Clear: n.clear, Values: []valueView{}}
 		if n.active != nil {
 			v.Lamps = n.active.lamps
 			v.Stale = now.Sub(n.active.at) > 3*requestPeriod

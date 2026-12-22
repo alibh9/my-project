@@ -27,7 +27,7 @@ type sim struct {
 // stopped, which is the state that allows clearing codes.
 func OpenSim(running bool) Conn {
 	s := &sim{events: make(chan Event, 64), quit: make(chan struct{}), done: make(chan struct{}), running: running,
-		active: []byte{0x04, 0xFF, 94, 0, 18, 3, 110, 0, 4, 1},
+		active: []byte{0x04, 0xFF, 94, 0, 18, 3, 0x8B, 2, 5, 1},
 		logged: []byte{0x00, 0xFF, 100, 0, 1, 1, 168, 0, 17, 5},
 	}
 	go s.run()
@@ -113,7 +113,7 @@ func (s *sim) SendJ1939(pgn uint32, dst byte, data []byte) error {
 		binary.LittleEndian.PutUint32(b, 5230*20)
 		reply(want, b)
 	case proto.PGNComponent:
-		reply(want, []byte("DEMO*SIMULATOR*TEST00001**"))
+		reply(want, []byte("CTRPL*SIMULATOR*TEST00001**"))
 	case proto.PGNSoftware:
 		reply(want, []byte("\x01DEMO-SW-1*"))
 	}
