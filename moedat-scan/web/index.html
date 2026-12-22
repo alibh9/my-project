@@ -53,6 +53,7 @@ dialog{border:0;border-radius:8px;padding:24px;max-width:460px}dialog::backdrop{
 <button role="tab" data-tab="faults">الأعطال</button>
 <button role="tab" data-tab="live">القراءات الحية</button>
 <button role="tab" data-tab="info">معلومات المعدة</button>
+<button role="tab" data-tab="guide">دليل المكاين</button>
 </nav>
 <main>
 <section id="connect" data-print="no">
@@ -70,12 +71,15 @@ dialog{border:0;border-radius:8px;padding:24px;max-width:460px}dialog::backdrop{
  <h2>تجربة بدون معدة</h2>
  <div class="box row"><button class="btn" data-sim="1">معدة وهمية، المحرك شغال</button><button class="btn" data-sim="0">معدة وهمية، المحرك طافي</button></div>
 </section>
-<section id="faults" hidden></section>
+<section id="faults" hidden><div id="faultsBody"></div>
+ <div class="box noprint" id="lockBox" style="margin-top:28px" hidden><label class="row"><input type="checkbox" id="unlock" style="width:20px;height:20px"> اسمح بمسح الأكواد</label>
+ <p class="note" style="margin:6px 0 0">البرنامج يقرأ فقط لين تفعّل هذا الخيار، ويرجع للقراءة فقط مع كل اتصال جديد.</p></div></section>
 <section id="live" hidden data-print="no">
  <div class="row noprint" style="margin-bottom:16px"><button class="btn" id="rec">سجّل القراءات</button><span class="note" id="recInfo"></span></div>
  <div id="liveBody"></div>
 </section>
 <section id="info" hidden><div class="row noprint" style="margin-bottom:16px"><button class="btn" id="print">اطبع التقرير</button></div><div id="infoBody"></div></section>
+<section id="guide" hidden data-print="no"><p>هذا دليل مبدئي. نفس الموديل ينباع أحياناً بنسخة ميكانيكية ونسخة إلكترونية، فتأكد من لوحة المكينة ومن وجود كمبيوتر وفيشة فحص عليها.</p><div id="guideBody"></div></section>
 <p class="note noprint" style="margin-top:32px;font-size:14px">فاحص المعدات {{VERSION}}، برنامج مستقل ومفتوح المصدر، وما له علاقة بأي شركة معدات. الشرح مساعدة أولية، وكتاب صيانة المعدة هو المرجع.</p>
 </main>
 <dialog id="ask"><p id="askText" style="margin-top:0"></p><div class="row"><button class="btn danger" id="askYes">امسح الأكواد</button><button class="btn" id="askNo">إلغاء</button></div></dialog>
@@ -118,16 +122,17 @@ let last={};
 function put(id,html){if(last[id]!==html){last[id]=html;$(id).innerHTML=html}} // keeps focus and selection between updates
 function render(){
   const ns=st.nodes;
-  put("faults",ns.length?ns.map(n=>{
+  put("faultsBody",ns.length?ns.map(n=>{
     const lamps=LAMPS.filter(l=>n.lamps[l[0]]).map(l=>`<span class="lamp ${l[1]}">${l[2]}</span>`).join("، ");
     let h=`<h2>${esc(n.name.ar)}</h2>`;
     if(lamps)h+=`<p>${lamps}</p>`;
     if(n.stale)h+=`<p class="err">هذي الأكواد قديمة. الكمبيوتر وقف يرسلها.</p>`;
     h+=`<h3>الأعطال الحالية</h3>`+(n.active===null?`<p class="note">ما أرسل هذا الكمبيوتر أعطال للحين.</p>`:n.active.length?faultTable(n.active):`<p class="okline">ما في أعطال حالية</p>`);
     h+=`<h3>الأعطال المسجلة</h3>`+(n.logged===null?`<p class="note">${n.noLogged?"هذا الكمبيوتر ما يعطي الأعطال المسجلة بهذي الطريقة.":"ما وصلت للحين."}</p>`:n.logged.length?faultTable(n.logged):`<p class="okline">ما في أعطال مسجلة</p>`);
-    if(n.link==="J1939"&&((n.active||[]).length||(n.logged||[]).length))h+=`<p class="noprint"><button class="btn danger" data-clear="${n.addr}">امسح أكواد ${esc(n.name.ar)}</button></p>`;
+    if(st.unlocked&&n.link==="J1939"&&((n.active||[]).length||(n.logged||[]).length))h+=`<p class="noprint"><button class="btn danger" data-clear="${n.addr}">امسح أكواد ${esc(n.name.ar)}</button></p>`;
     if(n.clear)h+=`<p class="${n.clear==="refused"?"err":"note"}" role="status">${CLEAR[n.clear]}</p>`;
     return h}).join(""):waiting());
+  $("lockBox").hidden=!st.adapter;$("unlock").checked=!!st.unlocked;
   const groups={};
   for(const n of ns)for(const v of n.values)((groups[v.group]??=[]).push({...v,node:n}));
   const many=new Set(ns.filter(n=>n.values.length).map(n=>n.link+n.addr)).size>1;
@@ -154,6 +159,7 @@ $("faults").onclick=e=>{const a=e.target.dataset.clear;if(a===undefined)return;
   const n=st.nodes.find(n=>n.link==="J1939"&&n.addr==a);
   $("askText").textContent=`تبي تمسح أكواد ${n.name.ar}؟ اكتبها أو اطبع التقرير أول، لأنها ما ترجع بعد المسح.`;$("ask").showModal();
   $("askYes").onclick=async()=>{$("ask").close();try{await api("clear",{addr:+a})}catch(x){alertLine(x.message)}tick()}};
+$("unlock").onchange=async e=>{try{await api("allow-clear",{on:e.target.checked})}catch(x){alertLine(x.message)}tick()};
 $("askNo").onclick=()=>$("ask").close();
 function alertLine(t){const p=document.createElement("p");p.className="err";p.setAttribute("role","alert");p.textContent=t;$("faults").prepend(p);setTimeout(()=>p.remove(),8000)}
 $("rec").onclick=()=>{
@@ -166,6 +172,13 @@ function record(){if(!rec||!st.connected)return;const r={t:new Date().toLocaleTi
   for(const n of st.nodes)for(const v of n.values)if(!v.stale){const k=n.link+n.addr+"."+v.id;recIds.set(k,`${v.name.ar} ${v.unit} (${n.name.ar})`);r[k]=v.value.toFixed(v.digits)}
   rec.push(r);$("recInfo").textContent=`قاعد يسجل… ${rec.length} قراءة`}
 async function tick(){try{st=await api("state");failed=0;header();render()}catch(e){if(++failed>2)$("status").textContent="البرنامج تسكر. افتحه مرة ثانية."}}
+// General model guide. Engines differ by build, so nothing here is a promise.
+const GUIDE=[
+ ["متوقع ينقرا بهذا البرنامج",["Caterpillar C9 وC18","J1939، بوصلة كاتربيلر أو أي وصلة RP1210"],["Detroit 8V-92 مع DDEC II أو أحدث","J1708، والنسخة الأولى DDEC I ما تنقرا"]],
+ ["لازم تتأكد من المكينة",["Caterpillar C4.4","النسخة الإلكترونية (A5 ECM) تنقرا غالباً، والميكانيكية لا"],["Deutz 1013","تنقرا إذا عليها منظم EMR2 وشبكة J1939 موصولة"],["John Deere 4045 و6068","تنقرا إذا النسخة إلكترونية"],["Perkins 2500","إلكترونية، وتنقرا إذا شبكة J1939 موصولة"],["MAN D2848 وD2866","إذا عليها EDC فغالباً تحتاج جهاز MAN"],["Caterpillar 3500B","إلكترونية، وغالباً على شبكة CDL اللي ما يقراها البرنامج"]],
+ ["تحتاج جهاز الشركة",["MTU 2000 و4000 و1600","شبكة MTU الخاصة، ببرنامج DiaSys ووصلته"]],
+ ["ميكانيكية، ما فيها كمبيوتر ينفحص",["Caterpillar 3304 و3306 و3406 (A/B/C)","نسخة 3406E إلكترونية"],["Detroit 71 و149 الميكانيكية",""],["MTU 538، Mercedes OM 421 و422، Yanmar 6CH و4CHL، Paxman Valenta",""]]];
+$("guideBody").innerHTML=GUIDE.map(([t,...r])=>`<h2>${t}</h2><table><tbody>${r.map(([m,n])=>`<tr><td style="width:45%">${m}</td><td>${n}</td></tr>`).join("")}</tbody></table>`).join("");
 tab("connect");loadAdapters();
 (async function loop(){await tick();record();setTimeout(loop,1000)})();
 </script>

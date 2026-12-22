@@ -58,6 +58,7 @@ func TestRealDriverCalls(t *testing.T) {
 	if n := node(); n.Active[0].Code != "110-3" || n.Logged[0].Code != "100-1" || !n.Lamps.Amber {
 		t.Fatalf("%+v", n)
 	}
+	s.allowClear(true)
 	if err := s.clear(0); err != nil {
 		t.Fatal(err)
 	}

@@ -52,6 +52,7 @@ type Session struct {
 	nodes    map[nodeKey]*node
 	messages int
 	lost     string
+	unlocked bool // read-only until the user allows clearing for this connection
 
 	stop chan struct{}
 	wg   sync.WaitGroup
@@ -241,14 +242,27 @@ func (s *Session) addresses(link string) []byte {
 }
 
 var (
+	errReadOnly      = errors.New("البرنامج على وضع القراءة فقط. اسمح بمسح الأكواد أول.")
 	errEngineRunning = errors.New("المحرك شغال. طف المحرك وخل السويتش مفتوح، وبعدين امسح.")
 	errEngineUnknown = errors.New("ما وصلت سرعة المحرك، فما نقدر نتأكد إنه طافي. تأكد إن السويتش مفتوح وجرب مرة ثانية.")
 )
 
-// clear asks one J1939 controller to erase its codes. It is refused unless
-// a fresh reading proves that the engine is stopped.
+// allowClear leaves or restores read-only mode.
+func (s *Session) allowClear(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.unlocked = on
+}
+
+// clear asks one J1939 controller to erase its codes. It is refused in
+// read-only mode, and unless a fresh reading proves that the engine is
+// stopped.
 func (s *Session) clear(addr byte) error {
 	s.mu.Lock()
+	if !s.unlocked {
+		s.mu.Unlock()
+		return errReadOnly
+	}
 	n := s.nodes[nodeKey{"J1939", addr}]
 	known, running := false, false
 	for _, o := range s.nodes {
@@ -319,6 +333,7 @@ type stateView struct {
 	Links     []string   `json:"links"`
 	Problems  []string   `json:"problems"`
 	Lost      string     `json:"lost"`
+	Unlocked  bool       `json:"unlocked"`
 	Seconds   int        `json:"seconds"`
 	Messages  int        `json:"messages"`
 	Nodes     []nodeView `json:"nodes"`
@@ -341,7 +356,7 @@ func (s *Session) view(now time.Time) stateView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := stateView{Connected: s.lost == "", Sim: s.sim, Adapter: s.name, Links: s.conn.Links(), Problems: s.conn.Problems(),
-		Lost: s.lost, Seconds: int(now.Sub(s.started).Seconds()), Messages: s.messages, Nodes: []nodeView{}}
+		Lost: s.lost, Unlocked: s.unlocked, Seconds: int(now.Sub(s.started).Seconds()), Messages: s.messages, Nodes: []nodeView{}}
 	for k, n := range s.nodes {
 		v := nodeView{Link: k.link, Addr: k.addr, Name: proto.ControllerName(k.link, k.addr), Ident: n.identCopy(),
 			Active: viewFaults(n.active, k.addr), Logged: viewFaults(n.logged, k.addr), NoLogged: n.noLogged, Clear: n.clear, Values: []valueView{}}

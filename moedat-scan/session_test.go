@@ -21,6 +21,10 @@ func waitFor(t *testing.T, what string, f func() bool) {
 
 func TestClearOnlyWithEngineStopped(t *testing.T) {
 	s := newSession(adapter.OpenSim(true), "sim", true)
+	if err := s.clear(0); err != errReadOnly {
+		t.Fatalf("read-only mode: %v", err)
+	}
+	s.allowClear(true)
 	if err := s.clear(0); err == nil {
 		t.Fatal("cleared before any reading arrived")
 	}
@@ -32,6 +36,7 @@ func TestClearOnlyWithEngineStopped(t *testing.T) {
 
 	s = newSession(adapter.OpenSim(false), "sim", true)
 	defer s.close()
+	s.allowClear(true)
 	waitFor(t, "codes", func() bool { v := s.view(time.Now()); return len(v.Nodes) == 1 && len(v.Nodes[0].Active) == 2 })
 	waitFor(t, "clear accepted", func() bool { return s.clear(0) == nil })
 	waitFor(t, "codes gone", func() bool {

@@ -22,7 +22,7 @@ import (
 //go:embed web/index.html
 var web embed.FS
 
-const version = "0.1"
+const version = "0.2"
 
 type server struct {
 	token string
@@ -64,6 +64,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/state", s.state)
 	mux.HandleFunc("POST /api/connect", s.connect)
 	mux.HandleFunc("POST /api/disconnect", s.disconnect)
+	mux.HandleFunc("POST /api/allow-clear", s.allowClear)
 	mux.HandleFunc("POST /api/clear", s.clear)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Only this program's own page may use the API: the Host check stops
@@ -164,6 +165,23 @@ func (s *server) disconnect(w http.ResponseWriter, _ *http.Request) {
 		s.sess.close()
 		s.sess = nil
 	}
+	reply(w, map[string]bool{"ok": true})
+}
+
+func (s *server) allowClear(w http.ResponseWriter, r *http.Request) {
+	var q struct {
+		On bool `json:"on"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	c := s.current()
+	if c == nil {
+		fail(w, http.StatusConflict, fmt.Errorf("ما في اتصال"))
+		return
+	}
+	c.allowClear(q.On)
 	reply(w, map[string]bool{"ok": true})
 }
 
