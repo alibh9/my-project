@@ -1,0 +1,32 @@
+name: moedat-scan
+on:
+  push:
+    paths: ["moedat-scan/**", ".github/workflows/moedat-scan.yml"]
+permissions:
+  contents: read
+jobs:
+  test-driver:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-mingw-w64-i686
+      - run: i686-w64-mingw32-gcc -shared -static -Wall -Wl,--kill-at -o TESTRP32.dll moedat-scan/testdll/fake_rp1210.c
+      - uses: actions/upload-artifact@v4
+        with: { name: testdll, path: TESTRP32.dll }
+  windows:
+    needs: test-driver
+    runs-on: windows-latest
+    env: { GOARCH: "386", CGO_ENABLED: "0" }
+    defaults: { run: { working-directory: moedat-scan } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - uses: actions/download-artifact@v4
+        with: { name: testdll, path: testdll-bin }
+      - run: go vet ./...
+      - run: go test -v ./...
+        env: { MOEDAT_TEST_DLL: "${{ github.workspace }}\\testdll-bin" }
+      - run: go build -trimpath -ldflags "-s -w" -o moedat-scan.exe .
+      - uses: actions/upload-artifact@v4
+        with: { name: moedat-scan, path: moedat-scan/moedat-scan.exe }

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فاحص المعدات</title>
+<style>
+:root{--ink:#17242b;--soft:#52646d;--line:#cfd8db;--bg:#eef2f3;--card:#fff;--brand:#0b5563;--bad:#b3261e;--warn:#8a5300;--ok:#1c6b3a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif}
+button,select{font:inherit;color:inherit}
+header{background:var(--brand);color:#fff;padding:12px 24px;display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+h1{font-size:22px;margin:0}
+#status{margin-inline-start:auto}
+nav{display:flex;gap:4px;padding:0 20px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{background:none;border:0;border-bottom:4px solid transparent;padding:12px 16px;cursor:pointer}
+nav button[aria-selected=true]{border-color:var(--brand);font-weight:700}
+main{max-width:1100px;margin:0 auto;padding:24px}
+h2{font-size:20px;margin:28px 0 10px}h2:first-child{margin-top:0}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:16px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+select{padding:10px;border:1px solid #8799a1;border-radius:6px;min-width:min(420px,100%);background:#fff}
+.btn{padding:10px 20px;border-radius:6px;border:1px solid var(--brand);background:#fff;color:var(--brand);cursor:pointer;font-weight:600}
+.btn.main{background:var(--brand);color:#fff}.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #f0a020;outline-offset:2px}
+.note{color:var(--soft)}.err{color:var(--bad);font-weight:600}
+.banner{background:#fff3d6;color:#5c3a00;padding:10px 24px;font-weight:600}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line)}
+th,td{text-align:start;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:15px;color:var(--soft);font-weight:600}
+.code{font-weight:700;font-size:19px;white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+.en{display:block;color:var(--soft);font-size:14px;direction:ltr;text-align:right}
+.lamp{font-weight:700}.lamp.red{color:var(--bad)}.lamp.amber{color:var(--warn)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.val{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.val b{display:block;font-size:28px;line-height:1.3;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.val small{font-size:15px;font-weight:400;color:var(--soft)}
+.val svg{display:block;width:100%;height:44px;margin-top:6px}.val polyline{fill:none;stroke:var(--brand);stroke-width:2;vector-effect:non-scaling-stroke}
+.val.stale{opacity:.5}
+.okline{color:var(--ok);font-weight:600}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 20px;margin:0}dt{color:var(--soft)}dd{margin:0}
+dialog{border:0;border-radius:8px;padding:24px;max-width:460px}dialog::backdrop{background:#0008}
+[hidden]{display:none!important}
+@media print{header,nav,.noprint,.banner button{display:none!important}body{background:#fff}main{max-width:none;padding:0}
+ section{display:block!important}section[data-print=no]{display:none!important}}
+</style>
+</head>
+<body>
+<header><h1>فاحص المعدات</h1><span id="status" role="status">مو متصل</span></header>
+<div class="banner" id="simBanner" hidden>هذي معدة وهمية للتجربة. الأكواد والأرقام مو حقيقية.</div>
+<nav role="tablist" id="tabs">
+<button role="tab" data-tab="connect">الاتصال</button>
+<button role="tab" data-tab="faults">الأعطال</button>
+<button role="tab" data-tab="look">ابحث عن كود</button>
+<button role="tab" data-tab="live">القراءات الحية</button>
+<button role="tab" data-tab="info">معلومات المعدة</button>
+<button role="tab" data-tab="guide">دليل المكاين</button>
+</nav>
+<main>
+<section id="connect" data-print="no">
+ <h2>الوصلة</h2>
+ <div class="box">
+  <div class="row"><select id="adapters" aria-label="اختر الوصلة"></select>
+   <button class="btn main" id="go">اتصل</button><button class="btn" id="stop" hidden>افصل</button>
+   <button class="btn" id="refresh">حدّث القائمة</button></div>
+  <p id="connErr" class="err" role="alert" hidden></p>
+  <p id="hint" class="note"></p>
+ </div>
+ <h2>قبل ما تتصل</h2>
+ <div class="box"><ol style="margin:0;padding-inline-start:24px">
+  <li>شبك الوصلة بالمعدة واللابتوب.</li><li>افتح السويتش.</li><li>سكر أي برنامج ثاني يستخدم نفس الوصلة.</li></ol></div>
+ <h2>تجربة بدون معدة</h2>
+ <div class="box row"><button class="btn" data-sim="1">معدة وهمية، المحرك شغال</button><button class="btn" data-sim="0">معدة وهمية، المحرك طافي</button></div>
+</section>
+<section id="faults" hidden><div id="faultsBody"></div>
+ <div class="box noprint" id="lockBox" style="margin-top:28px" hidden><label class="row"><input type="checkbox" id="unlock" style="width:20px;height:20px"> اسمح بمسح الأكواد</label>
+ <p class="note" style="margin:6px 0 0">البرنامج يقرأ فقط لين تفعّل هذا الخيار، ويرجع للقراءة فقط مع كل اتصال جديد.</p></div></section>
+<section id="live" hidden data-print="no">
+ <div class="row noprint" style="margin-bottom:16px"><button class="btn" id="rec">سجّل القراءات</button><span class="note" id="recInfo"></span></div>
+ <p class="note noprint">الخط تحت كل قراءة يبين آخر دقيقتين، ومعاه أقل وأعلى قراءة.</p><div id="liveBody"></div>
+</section>
+<section id="info" hidden><div class="row noprint" style="margin-bottom:16px"><button class="btn" id="print">اطبع التقرير</button></div><div id="infoBody"></div></section>
+<section id="look" hidden data-print="no"><h2>كود طلع في شاشة المكينة أو في Cat ET</h2>
+<form class="box row" id="lookForm"><select id="lookSys" aria-label="نوع الكود" style="min-width:220px"><option value="cat">ترقيم كاتربيلر (CDL)</option><option value="spn">ترقيم J1939</option></select>
+<input id="lookCode" aria-label="الكود" placeholder="168-4" dir="ltr" autocomplete="off" style="font:inherit;padding:10px;border:1px solid #8799a1;border-radius:6px;width:140px"><button class="btn main">ابحث</button></form>
+<p class="note">نفس الرقم ممكن يعني قطعة ثانية في الترقيم الثاني، فاختر النوع الصح.</p><div id="lookOut" role="status"></div></section>
+<section id="guide" hidden data-print="no"><p>هذا دليل مبدئي. نفس الموديل ينباع أحياناً بنسخة ميكانيكية ونسخة إلكترونية، فتأكد من لوحة المكينة ومن وجود كمبيوتر وفيشة فحص عليها.</p><div id="guideBody"></div></section>
+<p class="note noprint" style="margin-top:32px;font-size:14px">فاحص المعدات {{VERSION}}، برنامج مستقل ومفتوح المصدر، وما له علاقة بأي شركة معدات. الشرح مساعدة أولية، وكتاب صيانة المعدة هو المرجع.</p>
+</main>
+<dialog id="ask"><p id="askText" style="margin-top:0"></p><div class="row"><button class="btn danger" id="askYes">امسح الأكواد</button><button class="btn" id="askNo">إلغاء</button></div></dialog>
+<script>
+const TOKEN="{{TOKEN}}",$=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let st={nodes:[]},rec=null,recIds=null,failed=0;
+async function api(path,body){
+  const r=await fetch("/api/"+path,{method:body===undefined?"GET":"POST",headers:{"X-Token":TOKEN},body:body===undefined?undefined:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({error:"خطأ "+r.status}));
+  if(!r.ok)throw new Error(j.error);return j}
+function tab(name){for(const b of $("tabs").children){const on=b.dataset.tab===name;b.setAttribute("aria-selected",on);$(b.dataset.tab).hidden=!on}}
+$("tabs").onclick=e=>e.target.dataset.tab&&tab(e.target.dataset.tab);
+let devs=[];
+async function loadAdapters(){
+  devs=await api("adapters");
+  $("adapters").innerHTML=devs.map((d,i)=>`<option value="${i}">${esc(d.name)} (${esc(d.driver)})</option>`).join("")||"<option>ما لقينا وصلة معرّفة على هذا الجهاز</option>";
+  const c=devs.findIndex(d=>/caterpillar|\bcat\b|comm(unication)?s? adapter/i.test(d.name+" "+d.driver));if(c>=0)$("adapters").value=c;
+  $("go").disabled=!devs.length;
+  if(!devs.length)$("hint").textContent="ركّب تعريف الوصلة (RP1210) من الشركة اللي صنعتها، وبعدين حدّث القائمة.";
+}
+async function connect(body){
+  $("connErr").hidden=true;$("go").disabled=true;$("status").textContent="قاعد يتصل…";
+  try{await api("connect",body);await tick()}catch(e){$("connErr").textContent=e.message;$("connErr").hidden=false;await tick()}
+  $("go").disabled=!devs.length}
+$("go").onclick=()=>{const d=devs[$("adapters").value];if(d)connect({driver:d.driver,id:d.id})};
+$("stop").onclick=async()=>{await api("disconnect",{});tick()};
+$("refresh").onclick=()=>{$("hint").textContent="";loadAdapters()};
+document.querySelectorAll("[data-sim]").forEach(b=>b.onclick=()=>connect({sim:true,running:b.dataset.sim==="1"}));
+$("print").onclick=()=>print();
+
+function faultTable(list){return `<table><thead><tr><th>الكود</th><th>القطعة</th><th>المشكلة</th><th>من وين تبدأ</th><th>التكرار</th></tr></thead><tbody>`+list.map(f=>
+ `<tr><td><span class="code">${esc(f.code)}</span>${f.cat?`<span class="en">Cat ${esc(f.cat)}</span>${f.catSure?"":`<span class="note" style="font-size:14px">رقم كات غير مؤكد</span>`}`:""}${f.kind==="cid"?`<span class="en">Cat</span>${f.known&&!f.catSure?`<span class="note" style="font-size:14px">غير مؤكد</span>`:""}`:f.kind!=="spn"?`<span class="en">${f.kind.toUpperCase()}</span>`:""}</td>
+ <td>${f.known?`${esc(f.part.ar)}<span class="en">${esc(f.part.en)}</span>`:"مو معروف عندنا. ابحث عن الكود في كتاب الصيانة."}${f.oldFormat?`<br><span class="note">رقم الكود بصيغة قديمة، تأكد منه من شاشة المعدة.</span>`:""}</td>
+ <td>${esc(f.reason.ar)}<span class="en">${esc(f.reason.en)}</span></td><td>${esc(f.reason.check)}</td><td>${f.count<0||f.count===127?"غير متوفر":f.count}</td></tr>`).join("")+"</tbody></table>"}
+const LAMPS=[["redStop","red","لمبة التوقف الحمرا شغالة"],["amber","amber","لمبة التحذير شغالة"],["protect","amber","لمبة حماية المحرك شغالة"],["mil","amber","لمبة العادم شغالة"]];
+const CLEAR={waiting:"طلبنا المسح وننتظر رد الكمبيوتر.",ok:"الكمبيوتر أكد المسح. الكود يرجع إذا العطل موجود.",refused:"الكمبيوتر رفض المسح. بعض الأكواد ما تنمسح إلا ببرنامج الوكيل."};
+const waiting=()=>`<div class="box">${st.connected?"متصلين بالوصلة وننتظر بيانات من المعدة.":"اتصل بالمعدة أول."}</div>`;
+// last two minutes of each value, one point a second
+let hist={};
+const hkey=v=>v.node.link+v.node.addr+"."+v.id;
+function remember(){if(!st.connected||st.seconds<2)hist={};
+  for(const n of st.nodes)for(const v of n.values)if(!v.stale){const h=hist[hkey({...v,node:n})]??=[];h.push(v.value);if(h.length>120)h.shift()}}
+function spark(v){const h=hist[hkey(v)];if(!h||h.length<3)return"";const lo=Math.min(...h),hi=Math.max(...h);if(hi===lo)return"";
+  return `<svg viewBox="0 0 119 40" preserveAspectRatio="none" role="img" aria-label="آخر دقيقتين"><polyline points="${h.map((y,i)=>`${i+120-h.length},${(38-36*(y-lo)/(hi-lo)).toFixed(1)}`).join(" ")}"/></svg><span class="en">${lo.toFixed(v.digits)} – ${hi.toFixed(v.digits)}</span>`}
+let last={};
+function put(id,html){if(last[id]!==html){last[id]=html;$(id).innerHTML=html}} // keeps focus and selection between updates
+function render(){
+  const ns=st.nodes;
+  put("faultsBody",ns.length?ns.map(n=>{
+    const lamps=LAMPS.filter(l=>n.lamps[l[0]]).map(l=>`<span class="lamp ${l[1]}">${l[2]}</span>`).join("، ");
+    let h=`<h2>${esc(n.name.ar)}</h2>`;
+    if(lamps)h+=`<p>${lamps}</p>`;
+    if(n.stale)h+=`<p class="err">هذي الأكواد قديمة. الكمبيوتر وقف يرسلها.</p>`;
+    h+=`<h3>الأعطال الحالية</h3>`+(n.active===null?`<p class="note">ما أرسل هذا الكمبيوتر أعطال للحين.</p>`:n.active.length?faultTable(n.active):`<p class="okline">ما في أعطال حالية</p>`);
+    h+=`<h3>الأعطال المسجلة</h3>`+(n.logged===null?`<p class="note">${n.noLogged?"هذا الكمبيوتر ما يعطي الأعطال المسجلة بهذي الطريقة.":"ما وصلت للحين."}</p>`:n.logged.length?faultTable(n.logged):`<p class="okline">ما في أعطال مسجلة</p>`);
+    if(st.unlocked&&n.link==="J1939"&&((n.active||[]).length||(n.logged||[]).length))h+=`<p class="noprint"><button class="btn danger" data-clear="${n.addr}">امسح أكواد ${esc(n.name.ar)}</button></p>`;
+    if(n.clear)h+=`<p class="${n.clear==="refused"?"err":"note"}" role="status">${CLEAR[n.clear]}</p>`;
+    return h}).join(""):waiting());
+  $("lockBox").hidden=!st.adapter;$("unlock").checked=!!st.unlocked;
+  const groups={};
+  for(const n of ns)for(const v of n.values)((groups[v.group]??=[]).push({...v,node:n}));
+  const many=new Set(ns.filter(n=>n.values.length).map(n=>n.link+n.addr)).size>1;
+  put("liveBody",Object.keys(groups).length?Object.entries(groups).map(([g,vs])=>`<h2>${g}</h2><div class="grid">`+vs.map(v=>
+    `<div class="val${v.stale?" stale":""}">${esc(v.name.ar)}<b>${v.value.toFixed(v.digits)} <small>${esc(v.unit)}</small></b><span class="en">${esc(v.name.en)}${v.stale?" · قراءة قديمة":""}</span>${spark(v)}${many?`<span class="note">${esc(v.node.name.ar)}</span>`:""}</div>`).join("")+"</div>").join(""):waiting());
+  put("infoBody",ns.length?ns.map(n=>`<h2>${esc(n.name.ar)}</h2><div class="box"><dl>`+
+    Object.entries(n.ident).map(([k,v])=>`<dt>${esc(k)}</dt><dd><bdi>${esc(v)}</bdi></dd>`).join("")+
+    n.values.filter(v=>v.id==="247").map(v=>`<dt>${esc(v.name.ar)}</dt><dd>${v.value.toFixed(1)}</dd>`).join("")+
+    `<dt>الشبكة</dt><dd>${esc(n.link)}، عنوان ${n.addr}</dd></dl></div>`).join("")+
+    `<p class="note">الوصلة: ${esc(st.adapter)}</p>`:waiting());
+}
+function header(){
+  const s=$("status");$("simBanner").hidden=!st.sim;$("stop").hidden=!st.adapter;
+  if(st.lost)s.textContent="انقطع الاتصال: "+st.lost;
+  else if(!st.connected)s.textContent="مو متصل";
+  else if(!st.nodes.length)s.textContent="الوصلة شغالة، ننتظر المعدة";
+  else s.textContent="متصل، "+(st.nodes.length===1?"كمبيوتر واحد":st.nodes.length===2?"كمبيوترين":st.nodes.length+" كمبيوترات");
+  if(st.adapter){let h="الشبكات المفتوحة: "+(st.links||[]).join("، ")+". ";
+    if(st.problems?.length)h+="ما انفتح: "+st.problems.join("، ")+". ";
+    if(st.connected&&!st.nodes.length&&st.seconds>10)h+="ما وصل شي من المعدة. تأكد من السويتش والفيشة. إذا كلها تمام، فالمعدة غالباً تستخدم شبكة كاتربيلر الخاصة (CDL)، وهذا البرنامج ما يقراها.";
+    $("hint").textContent=h}
+}
+$("faults").onclick=e=>{const a=e.target.dataset.clear;if(a===undefined)return;
+  const n=st.nodes.find(n=>n.link==="J1939"&&n.addr==a);
+  $("askText").textContent=`تبي تمسح أكواد ${n.name.ar}؟ اكتبها أو اطبع التقرير أول، لأنها ما ترجع بعد المسح.`;$("ask").showModal();
+  $("askYes").onclick=async()=>{$("ask").close();try{await api("clear",{addr:+a})}catch(x){alertLine(x.message)}tick()}};
+$("unlock").onchange=async e=>{try{await api("allow-clear",{on:e.target.checked})}catch(x){alertLine(x.message)}tick()};
+$("askNo").onclick=()=>$("ask").close();
+function alertLine(t){const p=document.createElement("p");p.className="err";p.setAttribute("role","alert");p.textContent=t;$("faults").prepend(p);setTimeout(()=>p.remove(),8000)}
+$("rec").onclick=()=>{
+  if(!rec){rec=[];recIds=new Map();$("rec").textContent="وقف واحفظ";$("recInfo").textContent="قاعد يسجل…";return}
+  const cols=[...recIds.keys()],q=s=>`"${String(s).replace(/"/g,'""')}"`;
+  const csv="\ufeff"+["الوقت",...recIds.values()].map(q).join(",")+"\r\n"+rec.map(r=>[q(r.t),...cols.map(c=>r[c]??"")].join(",")).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="قراءات-"+new Date().toISOString().slice(0,19).replace(/:/g,"-")+".csv";a.click();
+  $("recInfo").textContent=`انحفظت ${rec.length} قراءة في مجلد التنزيلات.`;rec=null;$("rec").textContent="سجّل القراءات"};
+function record(){if(!rec||!st.connected)return;const r={t:new Date().toLocaleTimeString("en-GB")};
+  for(const n of st.nodes)for(const v of n.values)if(!v.stale){const k=n.link+n.addr+"."+v.id;recIds.set(k,`${v.name.ar} ${v.unit} (${n.name.ar})`);r[k]=v.value.toFixed(v.digits)}
+  rec.push(r);$("recInfo").textContent=`قاعد يسجل… ${rec.length} قراءة`}
+async function tick(){try{st=await api("state");failed=0;header();remember();render()}catch(e){if(++failed>2)$("status").textContent="البرنامج تسكر. افتحه مرة ثانية."}}
+$("lookForm").onsubmit=async e=>{e.preventDefault();
+  try{$("lookOut").innerHTML=faultTable([await api("lookup?system="+$("lookSys").value+"&code="+encodeURIComponent($("lookCode").value))])}
+  catch(x){$("lookOut").innerHTML=`<p class="err">${esc(x.message)}</p>`}};
+// General model guide. Engines differ by build, so nothing here is a promise.
+const GUIDE=[
+ ["متوقع ينقرا بهذا البرنامج",["Caterpillar C9 وC18","J1939، بوصلة كاتربيلر أو أي وصلة RP1210"],["Detroit 8V-92 مع DDEC II أو أحدث","J1708، والنسخة الأولى DDEC I ما تنقرا"]],
+ ["لازم تتأكد من المكينة",["Caterpillar C4.4","النسخة الإلكترونية (A5 ECM) تنقرا غالباً، والميكانيكية لا"],["Deutz 1013","تنقرا إذا عليها منظم EMR2 وشبكة J1939 موصولة"],["John Deere 4045 و6068","تنقرا إذا النسخة إلكترونية"],["Perkins 2500","إلكترونية، وتنقرا إذا شبكة J1939 موصولة"],["MAN D2848 وD2866","إذا عليها EDC فغالباً تحتاج جهاز MAN"],["Caterpillar 3500B","إلكترونية، وغالباً على شبكة CDL اللي ما يقراها البرنامج"]],
+ ["تحتاج جهاز الشركة",["MTU 2000 و4000 و1600","شبكة MTU الخاصة، ببرنامج DiaSys ووصلته"]],
+ ["ميكانيكية، ما فيها كمبيوتر ينفحص",["Caterpillar 3304 و3306 و3406 (A/B/C)","نسخة 3406E إلكترونية"],["Detroit 71 و149 الميكانيكية",""],["MTU 538، Mercedes OM 421 و422، Yanmar 6CH و4CHL، Paxman Valenta",""]]];
+$("guideBody").innerHTML=GUIDE.map(([t,...r])=>`<h2>${t}</h2><table><tbody>${r.map(([m,n])=>`<tr><td style="width:45%">${m}</td><td>${n}</td></tr>`).join("")}</tbody></table>`).join("");
+tab("connect");loadAdapters();
+(async function loop(){await tick();record();setTimeout(loop,1000)})();
+</script>
+</body>
+</html>
