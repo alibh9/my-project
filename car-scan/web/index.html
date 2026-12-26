@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فحص السيارة</title>
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#1d2421;--dim:#5d6862;--line:#dde1dc;--go:#14614a;--bad:#a8261c;--check:#8a5a00;--ok:#1c6b41}
+@media(prefers-color-scheme:dark){:root{--bg:#151a18;--card:#1e2522;--ink:#eaeeeb;--dim:#a3aea8;--line:#333c38;--go:#2c8f70;--bad:#ff8b7e;--check:#f0b84a;--ok:#6fd09b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.7 "Segoe UI",Tahoma,sans-serif}
+main{max-width:760px;margin:auto;padding:32px 20px 64px}
+h1{font-size:30px;margin:0 0 4px}h2{font-size:21px;margin:32px 0 10px}
+p{margin:0 0 12px}.dim{color:var(--dim)}
+button{font:inherit;font-weight:700;font-size:22px;color:#fff;background:var(--go);border:0;border-radius:12px;padding:16px 24px;width:100%;margin-top:14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--check);outline-offset:3px}
+ol{padding-inline-start:24px;margin:16px 0}
+.now{font-size:24px;font-weight:700;margin-top:24px}
+progress{width:100%;height:14px;accent-color:var(--go)}
+.live{font-size:46px;font-weight:700;font-variant-numeric:tabular-nums}
+.f{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:10px}
+.f b{display:block}.tag{font-weight:700;font-size:15px}
+.bad .tag{color:var(--bad)}.check .tag{color:var(--check)}.ok .tag{color:var(--ok)}
+.err{color:var(--bad);font-weight:700;margin-top:20px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);font-size:16px}
+[hidden]{display:none!important}
+@media print{button,#how{display:none}}
+</style>
+<main>
+<h1>فحص السيارة</h1>
+<p class="dim">يقرا بس، وما يغيّر أي شي في السيارة.</p>
+<section id="how">
+<ol><li>اشبك القطعة في السيارة وشغّل المكينة.</li><li>القير على P والهاندبريك مرفوع، والسيارة في مكان مفتوح.</li><li>خلها تحمى 10 دقايق، وطفّ المكيف.</li></ol>
+</section>
+<button id="go">افحص السيارة</button>
+<section id="busy" hidden aria-live="polite">
+<p class="now" id="step"></p><progress id="bar" max="100"></progress>
+<p><span class="live" id="rpm">–</span> <span class="dim">لفة بالدقيقة</span></p>
+</section>
+<p class="err" id="err" role="alert" hidden></p>
+<section id="rep" hidden>
+<h2>النتيجة</h2><div id="find"></div>
+<h2>القراءات</h2><div class="scroll"><table><thead><tr><th>القراءة</th><th>السلنسيه</th><th>على 2500</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="dim" id="meta"></p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),names={bad:"يحتاج تصليح",check:"يحتاج تأكد",ok:"زين"};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const num=v=>Math.abs(v)<10?v.toFixed(2):v.toFixed(0);
+let shown=null,lost=0;
+function report(r){
+  $("find").replaceChildren(...["bad","check","ok"].flatMap(l=>r.findings.filter(f=>f.level===l)).map(f=>{
+    const d=el("div","f "+f.level);d.append(el("span","tag",names[f.level]),el("b","",f.title),el("span","",f.text));return d}));
+  const cell=s=>{const td=el("td");if(!s){td.textContent="–";return td}
+    const b=el("bdi","",num(s.avg)+(s.max-s.min>0.005?` (${num(s.min)} … ${num(s.max)})`:""));b.dir="ltr";td.append(b," "+s.unit);return td};
+  const rev=r.rev||{};
+  $("rows").replaceChildren(...Object.values(r.idle||{}).map(s=>{const tr=el("tr");tr.append(el("td","",s.name),cell(s),cell(rev[s.key]));return tr}));
+  $("meta").textContent=`${r.time} · ${r.protocol}`+(r.vin?` · رقم الهيكل ${r.vin}`:"");
+}
+async function tick(){
+  try{
+    const s=await(await fetch("/state")).json();lost=0;
+    $("busy").hidden=!s.running;$("go").hidden=s.running;$("how").hidden=s.running||!!s.report;
+    $("step").textContent=s.step||"";$("bar").value=s.percent;
+    $("rpm").textContent=s.live&&s.live.rpm!=null?Math.round(s.live.rpm):"–";
+    $("err").hidden=!s.error;$("err").textContent=s.error||"";
+    $("rep").hidden=!s.report;
+    if(s.report||s.error)$("go").textContent="افحص مرة ثانية";
+    if(s.report&&s.saved!==shown){shown=s.saved;report(s.report)}
+  }catch{if(++lost>3){$("err").hidden=false;$("err").textContent="البرنامج مسكّر. افتحه من جديد من الملف."}}
+  setTimeout(tick,500);
+}
+$("go").onclick=()=>fetch("/scan",{method:"POST"});
+tick();
+</script>
+</html>
